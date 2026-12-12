@@ -18,6 +18,22 @@ export type Opportunity = {
   url: string;
 };
 
+// Live scan contract shared by app/api/scan/route.ts and the UI.
+export type ScanCategory = "all" | "admissions" | "scholarships" | "internships" | "hackathons";
+
+export type ScanItem = {
+  id: string;
+  title: string;
+  category: Category;
+  deadline: string | null; // YYYY-MM-DD, or null when the page states no date
+  eligibility: string;
+  checklist: string[];
+  sourceUrl: string;
+  match: number; // for the scanned profile only, same scale as Opportunity.match
+};
+
+export type ScanResponse = { items: ScanItem[]; cached: boolean; creditsConsumed: number | null };
+
 export const profiles: Record<ProfileId, { label: string; detail: string }> = {
   fsc: { label: "Pre-Uni FSc", detail: "FSc Pre-Eng · Part II · 88% · Lahore" },
   cs: { label: "CS Undergrad", detail: "BSCS · 6th semester · CGPA 3.4 · Islamabad" },

@@ -1,7 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { categoryLabels, profiles, type Category, type Opportunity, type ProfileId } from "@/data/mockOpportunities";
+import {
+  categoryLabels,
+  profiles,
+  type Category,
+  type Opportunity,
+  type ProfileId,
+  type ScanCategory,
+  type ScanItem,
+  type ScanResponse,
+} from "@/data/mockOpportunities";
 import DeadlineBadge, { formatDate } from "./DeadlineBadge";
 
 type Filter = Category | "all";
@@ -14,11 +23,68 @@ const filters: { id: Filter; label: string }[] = [
   { id: "hackathon", label: "Hackathons" },
 ];
 
+// Fits a scan result into the card shape. Its score and note only apply to the scanned profile.
+const fromScan = (s: ScanItem, profile: ProfileId): Opportunity => ({
+  id: s.id,
+  category: s.category,
+  title: s.title,
+  org: new URL(s.sourceUrl).hostname.replace(/^www\./, ""),
+  location: "Pakistan",
+  perk: "Found by Live Scan",
+  deadline: s.deadline ?? "", // empty: no date found on the page
+  match: { fsc: 0, cs: 0, [profile]: s.match },
+  why: { fsc: "", cs: "", [profile]: s.eligibility },
+  documents: s.checklist,
+  url: s.sourceUrl,
+});
+
 export default function Opportunities({ profile, ranked }: { profile: ProfileId; ranked: Opportunity[] }) {
   const [filter, setFilter] = useState<Filter>("all");
   // Checked documents live here, keyed "id:index", so they survive filtering.
   const [done, setDone] = useState<Set<string>>(() => new Set());
-  const shown = filter === "all" ? ranked : ranked.filter((o) => o.category === filter);
+  // Live results keyed "profile:filter". A key without results shows the mock listings.
+  const [live, setLive] = useState<Record<string, Opportunity[]>>({});
+  const [status, setStatus] = useState<{ key: string; text: string } | null>(null);
+  const [scanning, setScanning] = useState(false);
+
+  const key = `${profile}:${filter}`;
+  const listFor = (f: Filter) => live[`${profile}:${f}`] ?? (f === "all" ? ranked : ranked.filter((o) => o.category === f));
+  const shown = listFor(filter);
+
+  async function liveScan() {
+    if (scanning) return;
+    const scanKey = key;
+    const scanProfile = profile;
+    const category: ScanCategory = filter === "all" ? "all" : `${filter}s`;
+    setScanning(true);
+    let items: Opportunity[] = [];
+    let text: string;
+    try {
+      const res = await fetch("/api/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profileKey: scanProfile, category }),
+      });
+      const data: Partial<ScanResponse> & { error?: string } = await res.json().catch(() => ({}));
+      if (!res.ok || !data.items) throw new Error(data.error ?? `HTTP ${res.status}`);
+      items = data.items.map((s) => fromScan(s, scanProfile));
+      text = !items.length
+        ? "Live Scan found no listings, so mock data is shown."
+        : `${items.length} live result${items.length === 1 ? "" : "s"}, ${
+            data.cached ? "from the 60-minute cache (0 credits)" : `${data.creditsConsumed ?? "unknown"} Olostep credits`
+          }.`;
+    } catch (err) {
+      text = `Live Scan failed (${err instanceof Error ? err.message : "unknown error"}), so mock data is shown.`;
+    }
+    setLive((prev) => {
+      const next = { ...prev };
+      if (items.length) next[scanKey] = items;
+      else delete next[scanKey];
+      return next;
+    });
+    setStatus({ key: scanKey, text });
+    setScanning(false);
+  }
 
   const toggleDoc = (key: string) =>
     setDone((prev) => {
@@ -35,14 +101,30 @@ export default function Opportunities({ profile, ranked }: { profile: ProfileId;
             Open <em>right now</em>
           </h2>
           <p className="mt-3 max-w-md text-sm text-paper/80">
-            Sorted by best match for <strong className="text-paper">{profiles[profile].label}</strong>. Mock data, so dates
-            are illustrative.
+            Sorted by best match for <strong className="text-paper">{profiles[profile].label}</strong>.{" "}
+            {live[key] ? "Live web results, so confirm details on each source." : "Mock data, so dates are illustrative."}
           </p>
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button
+              type="button"
+              onClick={liveScan}
+              aria-disabled={scanning}
+              className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-ink transition hover:bg-paper aria-disabled:cursor-wait aria-disabled:opacity-80"
+            >
+              {scanning && (
+                <span aria-hidden className="size-3.5 rounded-full border-2 border-ink/30 border-t-ink motion-safe:animate-spin" />
+              )}
+              {scanning ? "Scanning…" : "Live Scan"}
+            </button>
+            <p role="status" className="max-w-xs text-xs text-paper/80">
+              {scanning ? "Searching the web for open listings…" : status?.key === key ? status.text : ""}
+            </p>
+          </div>
         </div>
         <div role="group" aria-label="Filter by category" className="flex flex-wrap gap-2">
           {filters.map((f) => {
             const active = filter === f.id;
-            const count = f.id === "all" ? ranked.length : ranked.filter((o) => o.category === f.id).length;
+            const count = listFor(f.id).length;
             return (
               <button
                 key={f.id}
@@ -60,7 +142,10 @@ export default function Opportunities({ profile, ranked }: { profile: ProfileId;
         </div>
       </div>
 
-      <div className="mt-12 grid gap-x-6 gap-y-10 md:grid-cols-2 xl:grid-cols-3">
+      <div
+        aria-busy={scanning}
+        className={`mt-12 grid gap-x-6 gap-y-10 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${scanning ? "opacity-60" : ""}`}
+      >
         {shown.map((o) => (
           <OpportunityCard key={o.id} o={o} profile={profile} done={done} onToggleDoc={toggleDoc} />
         ))}
@@ -90,12 +175,16 @@ function OpportunityCard({ o, profile, done, onToggleDoc }: CardProps) {
         <div className="rounded-[20px] bg-paper p-5 text-ink">
           <div className="flex items-start justify-between gap-3">
             <p className="pt-1 text-xs font-semibold uppercase tracking-wider text-ink/75">{o.org}</p>
-            <DeadlineBadge deadline={o.deadline} />
+            {o.deadline ? (
+              <DeadlineBadge deadline={o.deadline} />
+            ) : (
+              <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ring-ink/30">No date found</span>
+            )}
           </div>
           <h3 className="mt-3 font-display text-2xl leading-tight text-main">{o.title}</h3>
           <p className="mt-2 text-sm text-ink/80">{o.perk}</p>
           <p className="mt-1 text-sm text-ink/80">
-            {o.location} · Closes {formatDate(o.deadline)}
+            {o.location} · {o.deadline ? `Closes ${formatDate(o.deadline)}` : "Check the deadline on the source"}
           </p>
 
           <div className="mt-4 flex flex-col items-start gap-1.5">

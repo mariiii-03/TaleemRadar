@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# live scan cache (Olostep results)
+/.cache/
+
+# local media
+WhatsApp Video 2026-12-12 at 5.24.22 PM.mp4
