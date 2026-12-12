@@ -102,11 +102,7 @@
     }
   }
   @keyframes deck-out {
-    75% {
-      opacity: 1;
-    }
     to {
-      opacity: 0;
       transform: translateY(-120px) scale(0.9) rotate(-3deg);
     }
   }

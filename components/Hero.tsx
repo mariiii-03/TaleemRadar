@@ -72,7 +72,7 @@ export default function Hero({ profile, onProfileChange, ranked }: Props) {
             </div>
           </div>
 
-          <div className="relative">
+          <div className="relative lg:mt-12">
             <RadarRings />
             <CardStack profile={profile} items={ranked.slice(0, 3)} more={matches - 3} />
           </div>
@@ -131,7 +131,7 @@ function CardStack({ profile, items, more }: { profile: ProfileId; items: Opport
 
   return (
     <>
-      <ol aria-label={`Top matches for ${profiles[profile].label}`} className="relative mx-auto max-w-md pt-[156px]">
+      <ol aria-label={`Top matches for ${profiles[profile].label}`} className="relative isolate mx-auto max-w-md pt-[156px]">
         <li
           key={top.id}
           onClick={next}
@@ -155,7 +155,7 @@ function CardStack({ profile, items, more }: { profile: ProfileId; items: Opport
           <li
             key={lifted.n}
             aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-[156px] z-[15] rounded-3xl bg-paper p-6 shadow-2xl shadow-ink/30 ring-1 ring-ink/10 motion-safe:animate-deck-out"
+            className="pointer-events-none absolute inset-x-0 top-[156px] -z-10 rounded-3xl bg-paper p-6 shadow-2xl shadow-ink/30 ring-1 ring-ink/10 motion-safe:animate-deck-out"
           >
             <FrontCard o={lifted.o} profile={lifted.profile} />
           </li>
@@ -244,7 +244,7 @@ function FrontCard({ o, profile, children }: { o: Opportunity; profile: ProfileI
 
 function RadarRings() {
   return (
-    <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 aspect-square w-[min(640px,135%)] -translate-x-1/2 -translate-y-1/2">
+    <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 aspect-square w-[min(600px,100%)] -translate-x-1/2 -translate-y-1/2">
       {[0, 14, 28, 42].map((inset) => (
         <span key={inset} className="absolute rounded-full border border-main/15" style={{ inset: `${inset}%` }} />
       ))}
