@@ -5,6 +5,7 @@ import { mockOpportunities, type ProfileId } from "@/data/mockOpportunities";
 import Hero from "./Hero";
 import Opportunities from "./Opportunities";
 import ProcessStrip from "./ProcessStrip";
+import SectionRise from "./SectionRise";
 
 export default function Radar() {
   const [profile, setProfile] = useState<ProfileId>("fsc");
@@ -15,9 +16,15 @@ export default function Radar() {
 
   return (
     <main id="top">
-      <Hero profile={profile} onProfileChange={setProfile} ranked={ranked} />
-      <ProcessStrip profile={profile} ranked={ranked} />
-      <Opportunities profile={profile} ranked={ranked} />
+      <SectionRise>
+        <Hero profile={profile} onProfileChange={setProfile} ranked={ranked} />
+      </SectionRise>
+      <SectionRise>
+        <ProcessStrip profile={profile} ranked={ranked} />
+      </SectionRise>
+      <SectionRise>
+        <Opportunities profile={profile} ranked={ranked} />
+      </SectionRise>
     </main>
   );
 }
