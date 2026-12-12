@@ -35,8 +35,8 @@ export type ScanItem = {
 export type ScanResponse = { items: ScanItem[]; cached: boolean; creditsConsumed: number | null };
 
 export const profiles: Record<ProfileId, { label: string; detail: string }> = {
-  fsc: { label: "Pre-Uni FSc", detail: "FSc Pre-Eng · Part II · 88% · Lahore" },
-  cs: { label: "CS Undergrad", detail: "BSCS · 6th semester · CGPA 3.4 · Islamabad" },
+  fsc: { label: "Intermediate/A Levels", detail: "College Student" },
+  cs: { label: "BS Undergraduate", detail: "Undergraduate Student" },
 };
 
 export const categoryLabels: Record<Category, string> = {

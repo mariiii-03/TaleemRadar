@@ -19,17 +19,15 @@ export default function Hero({ profile, onProfileChange, ranked }: Props) {
     <section className="p-3 sm:p-4">
       <div className="overflow-hidden rounded-[28px] bg-paper text-ink">
         <header className="flex items-center justify-between gap-4 px-6 py-5 sm:px-10">
-          <a href="#top" className="flex items-center gap-2.5 whitespace-nowrap font-display text-xl text-main sm:text-2xl">
+          <a ref={brand} href="#top" className="flex items-center gap-2.5 whitespace-nowrap font-display text-xl text-main sm:text-2xl">
             <Logo /> Taleem Radar
           </a>
           <nav aria-label="Primary" className="hidden gap-8 text-sm font-medium md:flex">
             <a href="#process" className="underline-offset-4 hover:text-main hover:underline">How it works</a>
             <a href="#opportunities" className="underline-offset-4 hover:text-main hover:underline">Opportunities</a>
           </nav>
-          <a href="#opportunities" className="whitespace-nowrap rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink transition hover:bg-main hover:text-paper">
-            See matches
-          </a>
         </header>
+        <Splash target={brand} />
 
         <div className="grid items-center gap-14 px-6 pb-10 pt-6 sm:px-10 lg:grid-cols-[1.1fr_0.9fr] lg:pb-14">
           <div>
@@ -68,10 +66,7 @@ export default function Hero({ profile, onProfileChange, ranked }: Props) {
 
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
               <a href="#opportunities" className="rounded-full bg-accent px-6 py-3 font-semibold text-ink transition hover:bg-main hover:text-paper">
-                See my {matches} matches ↓
-              </a>
-              <a href="#process" className="font-semibold text-main underline-offset-4 hover:underline">
-                How it works
+                See matches
               </a>
             </div>
           </div>
@@ -82,7 +77,7 @@ export default function Hero({ profile, onProfileChange, ranked }: Props) {
           </div>
         </div>
 
-        <p className="px-6 pb-6 text-xs text-ink/75 sm:px-10 lg:text-right">
+        <p className="relative px-6 pb-6 pt-8 text-xs text-ink/75 sm:px-10 lg:pt-12 lg:text-right">
           Demo listings: dates are illustrative, so always confirm on the official source.
         </p>
       </div>
