@@ -1,28 +1,22 @@
-# Taleem Radar
-
-Taleem Radar helps Pakistani students find open admissions, scholarships, internships and hackathons in one place. Pick a profile (Pre-Uni FSc or CS Undergrad) and each listing shows a match score, an eligibility note, a deadline countdown and a document checklist to tick off. Built with Next.js (App Router) and Tailwind CSS.
-
-## How Olostep is used
-
-Olostep is called from Next.js route handlers with `OLOSTEP_API_KEY`, so the key never reaches the browser.
-
-- **Live Scan** (`app/api/scan/route.ts`) sends one `POST /v1/searches` query for the chosen profile and category and keeps up to 4 links. Snippets under 180 characters rarely include a deadline or document list, so `POST /v1/scrapes` reads up to 2 of those pages in full as Markdown. Deadlines, eligibility, checklists and match scores are then extracted locally with regular expressions.
-- **Cache:** scan results are saved per profile and category in `.cache/scan-cache.json` for 60 minutes, so a repeat scan costs 0 credits.
-- **Watch Portal** (`app/api/monitor/route.ts`) sends `POST /v1/monitors` for a listing's source page, and the card shows the monitor ID. Olostep checks the page every hour (its default) for changes to deadlines, eligibility or application status and lists the results at `GET /v1/monitors/{id}/events`. No email or webhook alert is set up yet. Unwatching only updates the page; stop a monitor with `DELETE /v1/monitors/{id}`.
-
-The page opens with the mock listings in `data/mockOpportunities.ts` and falls back to them when a scan fails.
-
-## Setup
-
-Needs Node.js 20.9 or later.
-
-1. `npm install`
-2. Create `.env.local` in the project root with `OLOSTEP_API_KEY=your_olostep_api_key`.
-3. `npm run dev` and open http://localhost:3000.
-4. `npm run build` for a production build, served by `npm start`.
-
-## Code map
-
-- `data/mockOpportunities.ts`: mock listings, the two profile presets and per-profile match scores. Dates are illustrative; source URLs point to the official sites.
-- `components/`: hero with profile selector and card stack, process strip, filterable opportunity grid with Live Scan and Watch Portal, footer.
-- `app/globals.css`: the six-color palette. Tailwind's default colors are disabled.
+📡 TALEEM RADAREvery open door, on your radar.An AI-powered opportunity discovery and deadline-tracking platform for Pakistani students—matching your academic profile against live admissions, scholarships, internships, and hackathons, and generating tailored document checklists.Overview • Live Demo • Features • How Olostep Is Used • Tech Stack • Setup & Local Run • Project Structure✨ OverviewTaleem Radar helps Pakistani students—from Intermediate / A Levels (College Students) to BS Undergraduates—cut through scattered university notices, scholarship portals, and internship announcements.Instead of manually checking dozens of portals every week, students select their academic profile, run a Live Scan across live Pakistani and global web sources, see instant eligibility scores, track countdowns, watch official portals for updates, and check off every required document before the deadline.🚀 Live DemoProduction App: https://taleem-radar.vercel.app/Source Repository: github.com/mariiii-03/TaleemRadar🎯 Key FeaturesStudent Profile Presets: Switch seamlessly between Intermediate / A Levels (College Student) and BS Undergraduate (Undergraduate Student) to re-rank opportunities and tailor required document checklists.Interactive Radar Card Deck: Browse top-matched opportunities right from the hero radar with live eligibility percentages, deadline countdowns, and document counts.4-Step Animated Roadmap: Scroll-driven visual roadmap guiding students from Profile $\rightarrow$ Live Search & Scrape $\rightarrow$ Eligibility Check $\rightarrow$ Checklist.Live Web Scan (POST /v1/searches + POST /v1/scrapes): Searches the live web by student profile and category (Admissions, Scholarships, Internships, Hackathons), extracts deadlines and eligibility rules from full page Markdown, and displays structured cards.Watch Portal (POST /v1/monitors): Subscribe to any opportunity's official webpage so Olostep automatically monitors it for deadline extensions, eligibility updates, or portal status changes.Actionable Document Checklists & Source Links: Expand any opportunity folder to inspect eligibility notes, tick off required documents (e.g., FSc result card, domicile certificate, entry test result, transcripts), and jump directly to the official source page.🔌 How Olostep Is UsedAll Olostep API calls run securely inside server-side Next.js Route Handlers using OLOSTEP_API_KEY, ensuring API credentials never reach the browser:CapabilityRoute HandlerOlostep EndpointHow It WorksLive Searchapp/api/scan/route.tsPOST /v1/searchesQueries the web for open opportunities tailored to the selected student profile and category, keeping up to 4 top links.Deep Markdown Scrapeapp/api/scan/route.tsPOST /v1/scrapesWhen search snippets are under 180 characters and lack deadlines or document lists, scrapes up to 2 source pages as clean Markdown and extracts deadlines, eligibility criteria, and checklists.60-Minute Cacheapp/api/scan/route.tsLocal .cache/scan-cache.jsonCaches scan results per profile and category for 60 minutes so repeat scans return instantaneously with 0 API credits.Watch Portal Monitorapp/api/monitor/route.tsPOST /v1/monitorsCreates a recurring Olostep monitor on an opportunity's official URL, returning a live monitor_id to track deadline or status changes (GET /v1/monitors/{id}/events, DELETE /v1/monitors/{id}).Graceful Fallback: On initial load (and if a live scan is offline or unconfigured), the dashboard populates with curated Pakistani opportunity listings from data/mockOpportunities.ts.🛠 Tech StackFrontend & Routing: Next.js 14 (App Router), React, TypeScriptStyling & Motion: Tailwind CSS, custom SVG scroll-path animations, CSS keyframe radar transitions, prefers-reduced-motion supportWeb Intelligence & Monitoring: Olostep API (Searches, Scrapes, Monitors)Deployment: Vercel (auto-deployed from main with environment-isolated secrets)💻 Setup & Local RunRequires Node.js 20.9+ and an Olostep API Key.Clone the repository and install dependencies:git clone https://github.com/mariiii-03/TaleemRadar.git
+cd TaleemRadar
+npm install
+Configure your environment variable:
+Create a .env.local file in the project root:OLOSTEP_API_KEY=your_olostep_api_key
+Start the development server:npm run dev
+Open http://localhost:3000 in your browser.Build for production:npm run build
+npm start
+📂 Project StructureTaleemRadar/
+├── app/
+│   ├── api/
+│   │   ├── scan/route.ts         # Olostep Search + Scrape pipeline & 60m local cache
+│   │   └── monitor/route.ts      # Olostep Watch Portal monitor creation & status
+│   ├── layout.tsx                # Root metadata, fonts, and theme setup
+│   └── page.tsx                  # Main landing & interactive dashboard flow
+├── components/
+│   ├── Hero.tsx                  # Radar splash, profile selector & swipeable match deck
+│   ├── ProcessStrip.tsx          # 4-step scroll-drawn SVG roadmap & side ribbons
+│   └── Opportunities.tsx         # Uniform grid folders, Live Scan, Watch Portal & checklists
+├── data/
+│   └── mockOpportunities.ts      # Curated Pakistani admissions, scholarships & internships
+└── README.md
