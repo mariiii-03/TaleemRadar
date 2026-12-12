@@ -4,18 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import { profiles, type Opportunity, type ProfileId } from "@/data/mockOpportunities";
 
 // Roadmap curve traced from the reference sketch on a 720 x 1280 canvas: top arc (01), right bend (02),
-// inner loop, lower bend (03), bottom sweep (04) and an upward tail. It starts left of the canvas so it
-// enters from the panel edge on wide screens.
+// inner loop, lower bend (03) and a bottom sweep through 04 that runs out past the right edge. It starts
+// left of the canvas so it enters from the panel edge on wide screens.
 const ROAD =
-  "M-380 372 C-358 363 -293 338 -250 318 S-157 270 -120 250 S-60 213 -30 196 S28 159 60 146 S129 125 160 120 S217 112 245 117 S306 130 330 147 S376 194 390 222 S410 289 414 318 S415 369 412 395 S406 448 398 474 S378 529 362 552 S321 598 300 611 S255 630 236 628 S194 610 184 596 S170 561 174 544 S191 506 208 494 S254 474 278 474 S329 483 350 496 S390 530 402 550 S421 593 424 616 S423 665 418 690 S401 741 392 767 S372 820 366 846 S356 902 355 926 S355 972 362 992 S376 1026 396 1044 S457 1086 485 1099 S541 1119 566 1122 S616 1123 636 1116 S673 1095 684 1080 S700 1043 704 1024 S707 977 708 968";
+  "M-380 372 C-358 363 -293 338 -250 318 S-157 270 -120 250 S-60 213 -30 196 S28 159 60 146 S129 125 160 120 S217 112 245 117 S306 130 330 147 S376 194 390 222 S410 289 414 318 S415 369 412 395 S406 448 398 474 S378 529 362 552 S321 598 300 611 S255 630 236 628 S194 610 184 596 S170 561 174 544 S191 506 208 494 S254 474 278 474 S329 483 350 496 S390 530 402 550 S421 593 424 616 S423 665 418 690 S401 741 392 767 S372 820 366 846 S356 902 355 926 S355 972 362 992 S376 1026 396 1044 S457 1086 485 1099 S538 1118 566 1122 S621 1123 650 1120 S708 1111 740 1104 S803 1088 840 1078 S913 1057 960 1046 S1093 1016 1120 1010";
 
 // Each marker's point on ROAD (viewBox units), the share of ROAD's length drawn when the stroke reaches it
 // (measured on ROAD, so re-measure if the path changes) and where its text sits from md up.
 const stops = [
-  { x: 245, y: 117, at: 0.251, place: "md:left-[62.5%] md:top-[7%] md:w-[35%]" },
-  { x: 412, y: 395, at: 0.384, place: "md:left-[64%] md:top-[29%] md:w-[33%]" },
-  { x: 392, y: 767, at: 0.732, place: "md:right-[55.5%] md:top-[57.5%] md:w-[38%] md:text-right" },
-  { x: 485, y: 1099, at: 0.878, place: "md:right-[44%] md:top-[87%] md:w-[44%] md:text-right" },
+  { x: 245, y: 117, at: 0.224, place: "md:left-[62.5%] md:top-[7%] md:w-[35%]" },
+  { x: 412, y: 395, at: 0.344, place: "md:left-[64%] md:top-[29%] md:w-[33%]" },
+  { x: 392, y: 767, at: 0.656, place: "md:right-[55.5%] md:top-[57.5%] md:w-[38%] md:text-right" },
+  { x: 485, y: 1099, at: 0.786, place: "md:right-[44%] md:top-[87%] md:w-[44%] md:text-right" },
 ];
 
 // Pen height (viewBox units) -> share of ROAD drawn. Anchoring on the markers lights each step as the pen
@@ -31,7 +31,10 @@ function share(pen: number) {
   return 1;
 }
 
-const tapeText = Array.from({ length: 4 }, () => "Applications • Deadline • Internships •").join(" ");
+const tapeText = Array.from({ length: 8 }, () => "APPLICATIONS • DEADLINE • INTERNSHIPS •").join(" ");
+// Loose ribbons down the side edges (viewBox 120 x 1000); the right one mirrors the left so its text still reads.
+const RIBBON_LEFT = "M64 -40 C120 140 8 300 60 480 S118 820 52 1040";
+const RIBBON_RIGHT = "M56 -40 C0 140 112 300 60 480 S2 820 68 1040";
 
 export default function ProcessStrip({ profile, ranked }: { profile: ProfileId; ranked: Opportunity[] }) {
   const eligible = ranked.filter((o) => o.match[profile] > 0);
@@ -76,8 +79,8 @@ export default function ProcessStrip({ profile, ranked }: { profile: ProfileId; 
   return (
     <section id="process" aria-labelledby="process-title" className="scroll-mt-4 px-3 sm:px-4">
       <div className="relative overflow-hidden rounded-[28px] bg-ink px-6 py-14 sm:px-10">
-        <SideTape className="left-[52px] top-[76%] -translate-x-1/2 rotate-[81deg]" />
-        <SideTape className="right-[52px] top-[30%] translate-x-1/2 rotate-[99deg] [&>div]:[animation-direction:reverse]" />
+        <SideRibbon id="ribbon-left" d={RIBBON_LEFT} className="left-0 top-[44%] -translate-x-[40%]" />
+        <SideRibbon id="ribbon-right" d={RIBBON_RIGHT} className="right-0 top-[13%] translate-x-[40%]" />
 
         <div className="relative flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <h2 id="process-title" className="max-w-xl text-balance font-display text-4xl leading-tight sm:text-5xl">
@@ -137,20 +140,17 @@ export default function ProcessStrip({ profile, ranked }: { profile: ProfileId; 
   );
 }
 
-// Decorative tape on the panel's side edges (lg and up). The road itself stays a clean strip.
-function SideTape({ className }: { className: string }) {
+// Decorative ribbon on the panel's side edges (lg and up), with its text printed in place: it doesn't scroll.
+// The road itself stays a clean strip.
+function SideRibbon({ id, d, className }: { id: string; d: string; className: string }) {
   return (
-    <div
-      aria-hidden
-      className={`absolute hidden w-[1100px] -translate-y-1/2 overflow-hidden bg-accent py-2.5 shadow-lg shadow-ink/60 lg:block ${className}`}
-    >
-      <div className="flex w-max motion-safe:animate-marquee">
-        {[0, 1].map((i) => (
-          <span key={i} className="whitespace-nowrap pr-[0.6em] text-sm font-black uppercase tracking-[0.25em] text-ink">
-            {tapeText}
-          </span>
-        ))}
-      </div>
-    </div>
+    <svg aria-hidden viewBox="0 0 120 1000" fill="none" className={`absolute hidden h-[900px] w-[120px] overflow-visible lg:block ${className}`}>
+      <path id={id} d={d} strokeWidth="34" className="stroke-accent" />
+      <text dominantBaseline="central" className="fill-ink text-[13px] font-black tracking-[0.25em]">
+        <textPath href={`#${id}`} startOffset="2%">
+          {tapeText}
+        </textPath>
+      </text>
+    </svg>
   );
 }
