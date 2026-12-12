@@ -50,6 +50,8 @@ export default function Opportunities({ profile, ranked }: { profile: ProfileId;
   const [live, setLive] = useState<Record<string, Opportunity[]>>({});
   const [status, setStatus] = useState<{ key: string; text: string } | null>(null);
   const [scanning, setScanning] = useState(false);
+  // Folder opened by a tap on touch screens, where hover can't open it. One at a time.
+  const [pinned, setPinned] = useState<string | null>(null);
 
   const key = `${profile}:${filter}`;
   const listFor = (f: Filter) => live[`${profile}:${f}`] ?? (f === "all" ? ranked : ranked.filter((o) => o.category === f));
@@ -172,7 +174,7 @@ export default function Opportunities({ profile, ranked }: { profile: ProfileId;
 
       <div
         aria-busy={scanning}
-        className={`mt-12 grid gap-x-6 gap-y-10 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${scanning ? "opacity-60" : ""}`}
+        className={`mt-12 grid grid-cols-1 gap-x-6 gap-y-10 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${scanning ? "opacity-60" : ""}`}
       >
         {shown.map((o) => (
           <OpportunityCard
@@ -183,6 +185,8 @@ export default function Opportunities({ profile, ranked }: { profile: ProfileId;
             onToggleDoc={toggleDoc}
             watch={watch[o.url]}
             onToggleWatch={toggleWatch}
+            pinned={pinned === o.id}
+            onPin={setPinned}
           />
         ))}
       </div>
@@ -197,9 +201,20 @@ type CardProps = {
   onToggleDoc: (key: string) => void;
   watch?: Watch;
   onToggleWatch: (o: Opportunity) => void;
+  pinned: boolean;
+  onPin: (id: string | null) => void;
 };
 
-function OpportunityCard({ o, profile, done, onToggleDoc, watch, onToggleWatch }: CardProps) {
+// Styles for an open folder: pointer hover, keyboard focus inside it, or a tap on touch screens.
+const opened = {
+  folder: "hover:z-10 focus-within:z-10 data-open:z-10",
+  backSheet: "group-hover:-translate-y-1.5 group-focus-within:-translate-y-1.5 group-data-open:-translate-y-1.5",
+  face: "group-hover:opacity-0 group-focus-within:opacity-0 group-data-open:opacity-0",
+  sheet:
+    "group-hover:shadow-2xl group-hover:[clip-path:inset(-2rem)] group-focus-within:shadow-2xl group-focus-within:[clip-path:inset(-2rem)] group-data-open:shadow-2xl group-data-open:[clip-path:inset(-2rem)]",
+};
+
+function OpportunityCard({ o, profile, done, onToggleDoc, watch, onToggleWatch, pinned, onPin }: CardProps) {
   const [open, setOpen] = useState(false);
   const watching = watch?.state === "watching";
   const starting = watch?.state === "starting";
@@ -207,17 +222,42 @@ function OpportunityCard({ o, profile, done, onToggleDoc, watch, onToggleWatch }
   const panelId = `${o.id}-docs`;
 
   return (
-    <article className="relative pt-8">
+    <article
+      data-open={pinned || undefined}
+      onClick={(e) => {
+        // Touch screens have no hover: a tap outside the folder's controls opens or closes it.
+        if (matchMedia("(hover: hover)").matches || (e.target as Element).closest("a, button, label")) return;
+        onPin(pinned ? null : o.id);
+      }}
+      className={`group relative h-[25rem] pt-8 ${opened.folder}`}
+    >
       {/* Folder tab */}
       <span className="absolute left-0 top-0 flex h-9 items-center rounded-t-2xl bg-ink pl-5 pr-10 text-[11px] font-bold uppercase tracking-[0.18em] text-paper [clip-path:polygon(0_0,calc(100%-22px)_0,100%_100%,0_100%)]">
         {categoryLabels[o.category]}
       </span>
 
-      <div className="rounded-3xl rounded-tl-none bg-ink p-1.5 pt-3 shadow-xl shadow-ink/30">
-        {/* Paper sheet peeking out of the folder; it lifts when the checklist opens */}
-        <div aria-hidden className={`mx-5 h-3 rounded-t-lg bg-paper/70 transition-transform duration-300 ${open ? "-translate-y-1.5" : ""}`} />
+      {/* Every folder has the same fixed size, however much its listing says */}
+      <div className="relative h-full rounded-3xl rounded-tl-none bg-ink shadow-xl shadow-ink/30">
+        {/* Back sheet peeking out of the folder; it lifts when the folder opens */}
+        <div aria-hidden className={`absolute inset-x-6 top-3 h-3 rounded-t-lg bg-paper/70 transition-transform duration-300 ${opened.backSheet}`} />
 
-        <div className="rounded-[20px] bg-paper p-5 text-ink">
+        {/* Closed folder face, so a resting folder always shows its title */}
+        <div aria-hidden className={`absolute inset-x-1.5 bottom-1.5 top-20 flex flex-col px-5 pb-4 pt-5 transition-opacity duration-300 ${opened.face}`}>
+          <p className="line-clamp-3 font-display text-2xl leading-tight text-paper">{o.title}</p>
+          <p className="mt-2 line-clamp-2 text-sm text-paper/75">{o.perk}</p>
+          <div className="mt-auto flex items-center justify-between gap-3 border-t border-paper/15 pt-4 text-xs font-semibold text-paper/80">
+            <MatchTag score={o.match[profile]} onDark />
+            <span>
+              {ready}/{o.documents.length} documents
+            </span>
+          </div>
+        </div>
+
+        {/* Full details on paper. Closed, only the top strip (organisation and deadline) shows; open, the sheet
+            covers the face and may overlap the folders below, so the grid never moves. */}
+        <div
+          className={`absolute inset-x-1.5 top-6 flex min-h-[calc(100%-1.875rem)] flex-col rounded-[20px] bg-paper p-5 text-ink transition-[clip-path,box-shadow] duration-500 ease-out [clip-path:inset(0_0_calc(100%-3.5rem)_0)] ${opened.sheet}`}
+        >
           <div className="flex items-start justify-between gap-3">
             <p className="pt-1 text-xs font-semibold uppercase tracking-wider text-ink/75">{o.org}</p>
             {o.deadline ? (
@@ -237,7 +277,7 @@ function OpportunityCard({ o, profile, done, onToggleDoc, watch, onToggleWatch }
             <span className="text-xs text-ink/80">{o.why[profile]}</span>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <div className="mb-5 mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <button
               type="button"
               aria-pressed={watching}
@@ -259,7 +299,7 @@ function OpportunityCard({ o, profile, done, onToggleDoc, watch, onToggleWatch }
             </p>
           </div>
 
-          <div className="mt-5 flex items-center gap-3 border-t border-ink/10 pt-4">
+          <div className="mt-auto flex items-center gap-3 border-t border-ink/10 pt-4">
             <button
               type="button"
               aria-expanded={open}
@@ -317,10 +357,10 @@ function OpportunityCard({ o, profile, done, onToggleDoc, watch, onToggleWatch }
   );
 }
 
-function MatchTag({ score }: { score: number }) {
+function MatchTag({ score, onDark = false }: { score: number; onDark?: boolean }) {
   const [label, tone] =
     score >= 75 ? [`Strong match · ${score}%`, "bg-secondary text-paper"]
-    : score > 0 ? [`Partial match · ${score}%`, "text-secondary ring-1 ring-inset ring-secondary"]
-    : ["Not eligible", "text-ink/75 ring-1 ring-inset ring-ink/25"];
+    : score > 0 ? [`Partial match · ${score}%`, `${onDark ? "text-paper" : "text-secondary"} ring-1 ring-inset ring-secondary`]
+    : ["Not eligible", onDark ? "text-paper/75 ring-1 ring-inset ring-paper/30" : "text-ink/75 ring-1 ring-inset ring-ink/25"];
   return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${tone}`}>{label}</span>;
 }
