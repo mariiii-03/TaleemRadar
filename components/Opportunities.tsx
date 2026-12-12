@@ -14,6 +14,8 @@ import {
 import DeadlineBadge, { formatDate } from "./DeadlineBadge";
 
 type Filter = Category | "all";
+// Watch Portal state for one source URL. monitorId outlives unwatching, so watching again reuses the monitor.
+type Watch = { state: "starting" | "watching" | "off"; text: string; monitorId?: string };
 
 const filters: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
@@ -42,6 +44,8 @@ export default function Opportunities({ profile, ranked }: { profile: ProfileId;
   const [filter, setFilter] = useState<Filter>("all");
   // Checked documents live here, keyed "id:index", so they survive filtering.
   const [done, setDone] = useState<Set<string>>(() => new Set());
+  // Watch Portal state keyed by source URL, kept here for the same reason.
+  const [watch, setWatch] = useState<Record<string, Watch>>({});
   // Live results keyed "profile:filter". A key without results shows the mock listings.
   const [live, setLive] = useState<Record<string, Opportunity[]>>({});
   const [status, setStatus] = useState<{ key: string; text: string } | null>(null);
@@ -84,6 +88,30 @@ export default function Opportunities({ profile, ranked }: { profile: ProfileId;
     });
     setStatus({ key: scanKey, text });
     setScanning(false);
+  }
+
+  async function toggleWatch({ url, title }: Opportunity) {
+    const set = (w: Watch) => setWatch((prev) => ({ ...prev, [url]: w }));
+    const { state, monitorId }: Partial<Watch> = watch[url] ?? {};
+    if (state === "starting") return;
+    // Unwatching only changes this UI: no route deletes Olostep monitors, so the monitor keeps running
+    // and watching again reuses it instead of creating a duplicate.
+    if (state === "watching") return set({ state: "off", text: `Unwatched here; ${monitorId} still runs on Olostep.`, monitorId });
+    if (monitorId) return set({ state: "watching", text: `Watching · ${monitorId}`, monitorId });
+
+    set({ state: "starting", text: "Creating an Olostep monitor…" });
+    try {
+      const res = await fetch("/api/monitor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, title }),
+      });
+      const data: { monitorId?: string; error?: string } = await res.json().catch(() => ({}));
+      if (!res.ok || !data.monitorId) throw new Error(data.error ?? `HTTP ${res.status}`);
+      set({ state: "watching", text: `Watching · ${data.monitorId}`, monitorId: data.monitorId });
+    } catch (err) {
+      set({ state: "off", text: `Watch failed (${err instanceof Error ? err.message : "unknown error"}).` });
+    }
   }
 
   const toggleDoc = (key: string) =>
@@ -147,17 +175,34 @@ export default function Opportunities({ profile, ranked }: { profile: ProfileId;
         className={`mt-12 grid gap-x-6 gap-y-10 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${scanning ? "opacity-60" : ""}`}
       >
         {shown.map((o) => (
-          <OpportunityCard key={o.id} o={o} profile={profile} done={done} onToggleDoc={toggleDoc} />
+          <OpportunityCard
+            key={o.id}
+            o={o}
+            profile={profile}
+            done={done}
+            onToggleDoc={toggleDoc}
+            watch={watch[o.url]}
+            onToggleWatch={toggleWatch}
+          />
         ))}
       </div>
     </section>
   );
 }
 
-type CardProps = { o: Opportunity; profile: ProfileId; done: Set<string>; onToggleDoc: (key: string) => void };
+type CardProps = {
+  o: Opportunity;
+  profile: ProfileId;
+  done: Set<string>;
+  onToggleDoc: (key: string) => void;
+  watch?: Watch;
+  onToggleWatch: (o: Opportunity) => void;
+};
 
-function OpportunityCard({ o, profile, done, onToggleDoc }: CardProps) {
+function OpportunityCard({ o, profile, done, onToggleDoc, watch, onToggleWatch }: CardProps) {
   const [open, setOpen] = useState(false);
+  const watching = watch?.state === "watching";
+  const starting = watch?.state === "starting";
   const ready = o.documents.filter((_, i) => done.has(`${o.id}:${i}`)).length;
   const panelId = `${o.id}-docs`;
 
@@ -190,6 +235,28 @@ function OpportunityCard({ o, profile, done, onToggleDoc }: CardProps) {
           <div className="mt-4 flex flex-col items-start gap-1.5">
             <MatchTag score={o.match[profile]} />
             <span className="text-xs text-ink/80">{o.why[profile]}</span>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <button
+              type="button"
+              aria-pressed={watching}
+              aria-disabled={starting}
+              onClick={() => onToggleWatch(o)}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition aria-disabled:cursor-wait aria-disabled:opacity-80 ${
+                watching ? "bg-secondary text-paper hover:bg-main" : "text-main ring-1 ring-inset ring-main/40 hover:ring-main"
+              }`}
+            >
+              {starting ? (
+                <span aria-hidden className="size-3 rounded-full border-2 border-main/30 border-t-main motion-safe:animate-spin" />
+              ) : (
+                watching && <span aria-hidden className="size-1.5 rounded-full bg-current" />
+              )}
+              Watch Portal
+            </button>
+            <p role="status" className="text-xs text-ink/80">
+              {watch?.text}
+            </p>
           </div>
 
           <div className="mt-5 flex items-center gap-3 border-t border-ink/10 pt-4">
