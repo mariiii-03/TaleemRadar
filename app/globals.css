@@ -15,7 +15,79 @@
   --animate-marquee: marquee 40s linear infinite;
   /* Hero deck: the next card advances from the stack, the outgoing card lifts away. */
   --animate-deck-in: deck-in 0.36s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  --animate-deck-out: deck-out 0.32s cubic-bezier(0.4, 0, 0.2, 1) both;
+  --animate-deck-out: deck-out 0.36s cubic-bezier(0.4, 0, 0.2, 1) both;
+  /* Intro splash, 3.6s in total. */
+  --animate-splash-screen: splash-screen 3.6s ease forwards;
+  --animate-splash-radar: splash-radar 3.6s ease forwards;
+  --animate-splash-ring: splash-ring 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-splash-brand: splash-brand 3.6s cubic-bezier(0.6, 0, 0.2, 1) both;
+  --animate-splash-word: splash-word 3.6s ease both;
+
+  @keyframes splash-screen {
+    0%,
+    36% {
+      background-color: var(--color-main);
+    }
+    46%,
+    86% {
+      background-color: var(--color-paper);
+      opacity: 1;
+    }
+    100% {
+      background-color: var(--color-paper);
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+  @keyframes splash-radar {
+    0%,
+    34% {
+      opacity: 1;
+    }
+    44%,
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes splash-ring {
+    from {
+      opacity: 0.9;
+      transform: scale(0.02);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1);
+    }
+  }
+  @keyframes splash-brand {
+    0%,
+    40% {
+      opacity: 0;
+      transform: scale(1.4);
+    }
+    52%,
+    66% {
+      opacity: 1;
+      transform: scale(2.2);
+    }
+    88%,
+    100% {
+      opacity: 1;
+      transform: translate(var(--splash-x, 0px), var(--splash-y, 0px));
+    }
+  }
+  @keyframes splash-word {
+    0%,
+    50% {
+      opacity: 0;
+      transform: translateX(-12px);
+    }
+    60%,
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
 
   @keyframes rise {
     from {
@@ -23,16 +95,19 @@
       transform: translateY(24px) scale(0.96);
     }
   }
+  /* Whole cards only: no cross-fade, so text never separates from its card. */
   @keyframes deck-in {
     from {
-      opacity: 0.4;
       transform: translateY(-80px) scale(0.94);
     }
   }
   @keyframes deck-out {
+    75% {
+      opacity: 1;
+    }
     to {
       opacity: 0;
-      transform: translateY(-56px) scale(0.96);
+      transform: translateY(-120px) scale(0.9) rotate(-3deg);
     }
   }
   @keyframes sweep {

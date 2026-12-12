@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { categoryLabels, profiles, type Opportunity, type ProfileId } from "@/data/mockOpportunities";
 import DeadlineBadge from "./DeadlineBadge";
 
@@ -14,6 +14,7 @@ const profileIds = Object.keys(profiles) as ProfileId[];
 
 export default function Hero({ profile, onProfileChange, ranked }: Props) {
   const matches = ranked.filter((o) => o.match[profile] > 0).length;
+  const brand = useRef<HTMLAnchorElement>(null);
 
   return (
     <section className="p-3 sm:p-4">
@@ -87,7 +88,7 @@ export default function Hero({ profile, onProfileChange, ranked }: Props) {
 
 type Lifted = { o: Opportunity; profile: ProfileId; n: number };
 
-const LIFT_MS = 320; // matches --animate-deck-out in globals.css
+const LIFT_MS = 360; // matches --animate-deck-out in globals.css
 
 function CardStack({ profile, items, more }: { profile: ProfileId; items: Opportunity[]; more: number }) {
   const [front, setFront] = useState(0);
@@ -154,7 +155,7 @@ function CardStack({ profile, items, more }: { profile: ProfileId; items: Opport
           <li
             key={lifted.n}
             aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-[156px] z-30 rounded-3xl bg-paper p-6 shadow-2xl shadow-ink/30 ring-1 ring-ink/10 motion-safe:animate-deck-out"
+            className="pointer-events-none absolute inset-x-0 top-[156px] z-[15] rounded-3xl bg-paper p-6 shadow-2xl shadow-ink/30 ring-1 ring-ink/10 motion-safe:animate-deck-out"
           >
             <FrontCard o={lifted.o} profile={lifted.profile} />
           </li>
@@ -175,6 +176,41 @@ function CardStack({ profile, items, more }: { profile: ProfileId; items: Opport
         {dealt ? `Showing ${top.title}` : ""}
       </p>
     </>
+  );
+}
+
+// Intro: navy radar (dot, rings, sweep), then paper with the emblem and wordmark, which glide to the navbar
+// logo as the page shows. The whole timeline is CSS (splash-* keyframes), so it also ends without JS;
+// prefers-reduced-motion hides it at once.
+function Splash({ target }: { target: RefObject<HTMLAnchorElement | null> }) {
+  const [on, setOn] = useState(true);
+  const mark = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const to = target.current?.getBoundingClientRect();
+    const el = mark.current;
+    if (!to || !el || matchMedia("(prefers-reduced-motion: reduce)").matches) return setOn(false);
+    el.style.setProperty("--splash-x", `${to.left + to.width / 2 - innerWidth / 2}px`);
+    el.style.setProperty("--splash-y", `${to.top + to.height / 2 - innerHeight / 2}px`);
+    const t = setTimeout(() => setOn(false), 3700);
+    return () => clearTimeout(t);
+  }, [target]);
+
+  if (!on) return null;
+  return (
+    <div aria-hidden className="fixed inset-0 z-50 grid place-items-center overflow-hidden motion-safe:animate-splash-screen motion-reduce:hidden">
+      <div className="absolute inset-0 grid place-items-center motion-safe:animate-splash-radar">
+        {[0, 0.3, 0.6].map((d) => (
+          <span key={d} style={{ animationDelay: `${d}s` }} className="absolute size-[90vmax] rounded-full border-2 border-paper/50 motion-safe:animate-splash-ring" />
+        ))}
+        <span className="absolute size-44 rounded-full bg-[conic-gradient(var(--color-accent)_0_16%,transparent_16%)] opacity-90 motion-safe:animate-[sweep_1.4s_linear_infinite]" />
+        <span className="relative size-4 rounded-full bg-paper ring-8 ring-paper/20" />
+      </div>
+      <div ref={mark} className="flex items-center gap-2.5 whitespace-nowrap font-display text-xl text-main motion-safe:animate-splash-brand sm:text-2xl">
+        <Logo />
+        <span className="motion-safe:animate-splash-word">Taleem Radar</span>
+      </div>
+    </div>
   );
 }
 
