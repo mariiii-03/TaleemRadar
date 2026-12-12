@@ -13,11 +13,26 @@
   --animate-rise: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   --animate-sweep: sweep 6s linear infinite;
   --animate-marquee: marquee 40s linear infinite;
+  /* Hero deck: the next card advances from the stack, the outgoing card lifts away. */
+  --animate-deck-in: deck-in 0.36s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-deck-out: deck-out 0.32s cubic-bezier(0.4, 0, 0.2, 1) both;
 
   @keyframes rise {
     from {
       opacity: 0;
       transform: translateY(24px) scale(0.96);
+    }
+  }
+  @keyframes deck-in {
+    from {
+      opacity: 0.4;
+      transform: translateY(-80px) scale(0.94);
+    }
+  }
+  @keyframes deck-out {
+    to {
+      opacity: 0;
+      transform: translateY(-56px) scale(0.96);
     }
   }
   @keyframes sweep {

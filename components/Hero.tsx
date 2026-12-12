@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { categoryLabels, profiles, type Opportunity, type ProfileId } from "@/data/mockOpportunities";
 import DeadlineBadge from "./DeadlineBadge";
 
@@ -75,7 +78,7 @@ export default function Hero({ profile, onProfileChange, ranked }: Props) {
 
           <div className="relative">
             <RadarRings />
-            <CardStack key={profile} profile={profile} items={ranked.slice(0, 3)} more={matches - 3} />
+            <CardStack profile={profile} items={ranked.slice(0, 3)} more={matches - 3} />
           </div>
         </div>
 
@@ -87,48 +90,124 @@ export default function Hero({ profile, onProfileChange, ranked }: Props) {
   );
 }
 
+type Lifted = { o: Opportunity; profile: ProfileId; n: number };
+
+const LIFT_MS = 320; // matches --animate-deck-out in globals.css
+
 function CardStack({ profile, items, more }: { profile: ProfileId; items: Opportunity[]; more: number }) {
-  const [top, ...rest] = items;
+  const [front, setFront] = useState(0);
+  // The card lifting away after a switch. It is only a picture: the real front card has already changed,
+  // so rapid clicks just replace it and nothing queues up.
+  const [lifted, setLifted] = useState<Lifted | null>(null);
+  // After the first switch the front card enters with the deck motion instead of the page-load rise.
+  const [dealt, setDealt] = useState(false);
+  const shown = useRef({ profile, top: items[0] });
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const lifts = useRef(0);
+
+  const [top, ...rest] = items.map((_, i) => items[(front + i) % items.length]);
   const back = ["inset-x-3 top-[76px] z-10 rotate-2 bg-main [animation-delay:90ms]", "inset-x-8 top-0 z-0 -rotate-4 bg-secondary"];
 
+  const lift = (o: Opportunity, from: ProfileId) => {
+    clearTimeout(timer.current);
+    setDealt(true);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setLifted(null);
+    setLifted({ o, profile: from, n: ++lifts.current });
+    timer.current = setTimeout(() => setLifted(null), LIFT_MS);
+  };
+
+  const next = () => {
+    if (items.length < 2) return;
+    lift(top, profile);
+    setFront((f) => (f + 1) % items.length);
+  };
+
+  // A new profile deals a new deck: the old front card lifts away and the new best match comes forward.
+  useLayoutEffect(() => {
+    if (shown.current.profile === profile) return;
+    lift(shown.current.top, shown.current.profile);
+    setFront(0);
+  }, [profile]);
+  useEffect(() => {
+    shown.current = { profile, top };
+  });
+  useEffect(() => () => clearTimeout(timer.current), []);
+
   return (
-    <ol aria-label={`Top matches for ${profiles[profile].label}`} className="relative mx-auto max-w-md pt-[156px]">
-      <li className="relative z-20 rounded-3xl bg-paper p-6 shadow-2xl shadow-ink/30 ring-1 ring-ink/10 motion-safe:animate-rise motion-safe:[animation-delay:180ms]">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-secondary">
-            Top match · {categoryLabels[top.category]}
-          </p>
-          <DeadlineBadge deadline={top.deadline} />
-        </div>
-        <p className="mt-4 font-display text-2xl leading-[1.1] text-main sm:text-3xl">{top.title}</p>
-        <p className="mt-2 text-sm text-ink/80">
-          {top.org} · {top.location}
-        </p>
-        <div className="mt-6 flex justify-between text-xs font-semibold">
-          <span>Eligibility</span>
-          <span>{top.match[profile]}%</span>
-        </div>
-        <div className="mt-2 h-2 rounded-full bg-ink/10">
-          <div className="h-full rounded-full bg-secondary" style={{ width: `${top.match[profile]}%` }} />
-        </div>
-        <p className="mt-5 border-t border-ink/10 pt-4 text-sm text-ink/80">
-          {top.documents.length} documents to prepare
-        </p>
-        {more > 0 && (
-          <span className="absolute -bottom-4 -right-3 -rotate-6 rounded-full bg-accent px-3.5 py-1.5 text-sm font-bold text-ink shadow-lg shadow-ink/20">
-            +{more} more
-          </span>
-        )}
-      </li>
-      {rest.map((o, i) => (
-        <li key={o.id} className={`absolute h-56 rounded-3xl p-5 text-paper shadow-xl shadow-ink/20 motion-safe:animate-rise ${back[i]}`}>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] opacity-80">
-            {categoryLabels[o.category]} · {o.match[profile]}%
-          </p>
-          <p className="mt-1.5 truncate font-display text-xl">{o.title}</p>
+    <>
+      <ol aria-label={`Top matches for ${profiles[profile].label}`} className="relative mx-auto max-w-md pt-[156px]">
+        <li
+          key={top.id}
+          onClick={next}
+          className={`relative z-20 cursor-pointer rounded-3xl bg-paper p-6 shadow-2xl shadow-ink/30 ring-1 ring-ink/10 ${
+            dealt ? "motion-safe:animate-deck-in" : "motion-safe:animate-rise motion-safe:[animation-delay:180ms]"
+          }`}
+        >
+          <FrontCard o={top} profile={profile}>
+            {/* No handler of its own: its click bubbles to the card, so it advances once. */}
+            <button type="button" className="shrink-0 rounded-full px-3 py-1 text-xs font-semibold text-main ring-1 ring-inset ring-main/40 transition hover:ring-main">
+              Next match →
+            </button>
+          </FrontCard>
+          {more > 0 && (
+            <span className="absolute -bottom-4 -right-3 -rotate-6 rounded-full bg-accent px-3.5 py-1.5 text-sm font-bold text-ink shadow-lg shadow-ink/20">
+              +{more} more
+            </span>
+          )}
         </li>
-      ))}
-    </ol>
+        {lifted && (
+          <li
+            key={lifted.n}
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-[156px] z-30 rounded-3xl bg-paper p-6 shadow-2xl shadow-ink/30 ring-1 ring-ink/10 motion-safe:animate-deck-out"
+          >
+            <FrontCard o={lifted.o} profile={lifted.profile} />
+          </li>
+        )}
+        {rest.map((o, i) => (
+          <li
+            key={o.id}
+            className={`absolute h-56 rounded-3xl p-5 text-paper shadow-xl shadow-ink/20 motion-safe:animate-rise motion-safe:transition-[top,inset-inline,left,right,rotate,background-color] motion-safe:duration-[360ms] motion-safe:ease-[cubic-bezier(0.2,0.7,0.2,1)] ${back[i]}`}
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] opacity-80">
+              {categoryLabels[o.category]} · {o.match[profile]}%
+            </p>
+            <p className="mt-1.5 truncate font-display text-xl">{o.title}</p>
+          </li>
+        ))}
+      </ol>
+      <p aria-live="polite" className="sr-only">
+        {dealt ? `Showing ${top.title}` : ""}
+      </p>
+    </>
+  );
+}
+
+function FrontCard({ o, profile, children }: { o: Opportunity; profile: ProfileId; children?: ReactNode }) {
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-secondary">
+          Top match · {categoryLabels[o.category]}
+        </p>
+        <DeadlineBadge deadline={o.deadline} />
+      </div>
+      <p className="mt-4 font-display text-2xl leading-[1.1] text-main sm:text-3xl">{o.title}</p>
+      <p className="mt-2 text-sm text-ink/80">
+        {o.org} · {o.location}
+      </p>
+      <div className="mt-6 flex justify-between text-xs font-semibold">
+        <span>Eligibility</span>
+        <span>{o.match[profile]}%</span>
+      </div>
+      <div className="mt-2 h-2 rounded-full bg-ink/10">
+        <div className="h-full rounded-full bg-secondary" style={{ width: `${o.match[profile]}%` }} />
+      </div>
+      <div className="mt-5 flex items-center justify-between gap-3 border-t border-ink/10 pt-4 text-sm text-ink/80">
+        <p>{o.documents.length} documents to prepare</p>
+        {children}
+      </div>
+    </>
   );
 }
 
